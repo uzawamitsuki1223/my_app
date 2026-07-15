@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>インベーダーゲーム</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #000;
+            color: #fff;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            border: 2px solid #fff;
+            background-color: #000;
+            max-width: 95%;
+            max-height: 60vh;
+        }
+        .controls {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 360px;
+            margin-top: 15px;
+            padding: 0 10px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #333;
+            color: white;
+            border: 2px solid white;
+            padding: 15px 0;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            width: 30%;
+            touch-action: manipulation;
+        }
+        button:active {
+            background-color: #666;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="360" height="400"></canvas>
+    <div class="controls">
+        <button id="btnLeft">← 左</button>
+        <button id="btnFire">発射</button>
+        <button id="btnRight">右 →</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        let player = { x: 165, y: 350, width: 30, height: 15, speed: 4 };
+        let bullets = [];
+        let invaders = [];
+        let invaderRows = 3;
+        let invaderCols = 6;
+        let invaderSpeed = 1;
+        let invaderDirection = 1;
+        let score = 0;
+        let gameOver = false;
+
+        let rightPressed = false;
+        let leftPressed = false;
+
+        function initInvaders() {
+            invaders = [];
+            for (let r = 0; r < invaderRows; r++) {
+                for (let c = 0; c < invaderCols; c++) {
+                    invaders.push({
+                        x: c * 45 + 40,
+                        y: r * 30 + 40,
+                        width: 25,
+                        height: 15,
+                        alive: true
+                    });
+                }
+            }
+        }
+
+        const btnLeft = document.getElementById("btnLeft");
+        const btnRight = document.getElementById("btnRight");
+        const btnFire = document.getElementById("btnFire");
+
+        btnLeft.addEventListener("touchstart", (e) => { e.preventDefault(); leftPressed = true; });
+        btnLeft.addEventListener("touchend", () => { leftPressed = false; });
+        btnLeft.addEventListener("mousedown", () => { leftPressed = true; });
+        btnLeft.addEventListener("mouseup", () => { leftPressed = false; });
+
+        btnRight.addEventListener("touchstart", (e) => { e.preventDefault(); rightPressed = true; });
+        btnRight.addEventListener("touchend", () => { rightPressed = false; });
+        btnRight.addEventListener("mousedown", () => { rightPressed = true; });
+        btnRight.addEventListener("mouseup", () => { rightPressed = false; });
+
+        btnFire.addEventListener("touchstart", (e) => { e.preventDefault(); fireBullet(); });
+        btnFire.addEventListener("mousedown", fireBullet);
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowRight") rightPressed = true;
+            if (e.key === "ArrowLeft") leftPressed = true;
+            if (e.key === " " || e.key === "ArrowUp") fireBullet();
+        });
+        document.addEventListener("keyup", (e) => {
+            if (e.key === "ArrowRight") rightPressed = false;
+            if (e.key === "ArrowLeft") leftPressed = false;
+        });
+
+        function fireBullet() {
+            if (gameOver) {
+                resetGame();
+                return;
+            }
+            if (bullets.length < 3) {
+                bullets.push({ x: player.x + player.width / 2 - 2, y: player.y, width: 4, height: 10, speed: 6 });
+            }
+        }
+
+        function resetGame() {
+            player.x = 165;
+            bullets = [];
+            score = 0;
+            gameOver = false;
+            invaderSpeed = 1;
+            initInvaders();
+            loop();
+        }
+
+        function update() {
+            if (gameOver) return;
+
+            if (rightPressed && player.x < canvas.width - player.width) player.x += player.speed;
+            if (leftPressed && player.x > 0) player.x -= player.speed;
+
+            bullets.forEach((bullet, index) => {
+                bullet.y -= bullet.speed;
+                if (bullet.y < 0) bullets.splice(index, 1);
+            });
+
+            let shiftDown = false;
+            invaders.forEach(inv => {
+                if (!inv.alive) return;
+                inv.x += invaderSpeed * invaderDirection;
+                if (inv.x + inv.width > canvas.width || inv.x < 0) shiftDown = true;
+            });
+
+            if (shiftDown) {
+                invaderDirection *= -1;
+                invaders.forEach(inv => {
+                    if (inv.alive) {
+                        inv.y += 15;
+                        if (inv.y + inv.height >= player.y) gameOver = true;
+                    }
+                });
+            }
+
+            bullets.forEach((bullet, bIndex) => {
+                invaders.forEach(inv => {
+                    if (inv.alive &&
+                        bullet.x < inv.x + inv.width &&
+                        bullet.x + bullet.width > inv.x &&
+                        bullet.y < inv.y + inv.height &&
+                        bullet.y + bullet.height > inv.y) {
+                        inv.alive = false;
+                        bullets.splice(bIndex, 1);
+                        score += 10;
+                    }
+                });
+            });
+
+            if (invaders.every(inv => !inv.alive)) {
+                invaderSpeed += 0.5;
+                initInvaders();
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 自機
+            ctx.fillStyle = "#0f0";
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+
+            // 弾
+            ctx.fillStyle = "#fff";
+            bullets.forEach(bullet => {
+                ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+            });
+
+            // インベーダー
+            ctx.fillStyle = "#f00";
+            invaders.forEach(inv => {
+                if (inv.alive) {
+                    ctx.fillRect(inv.x, inv.y, inv.width, inv.height);
+                }
+            });
+
+            // スコア
+            ctx.fillStyle = "#fff";
+            ctx.font = "16px sans-serif";
+            ctx.fillText("SCORE: " + score, 10, 25);
+
+            if (gameOver) {
+                ctx.fillStyle = "#fff";
+                ctx.font = "24px sans-serif";
+                ctx.fillText("GAME OVER", 110, 200);
+                ctx.font = "14px sans-serif";
+                ctx.fillText("ボタンを押してリスタート", 100, 240);
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            if (!gameOver) {
+                requestAnimationFrame(loop);
+            }
+        }
+
+        initInvaders();
+        loop();
+    </script>
+</body>
+</html>
